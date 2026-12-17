@@ -1,0 +1,528 @@
+; States 0/1 attract/title, 2 playing, 3 choices, 4 inventory,
+; 5 hint, 6 continue, 7 victory. Only the MSU player moves the picture clock.
+.include "build/q-layout.inc"
+  SCRIPT main
+.ACCU 16
+.INDEX 16
+  .def cpMsu hashPtr.1
+  .def cpSpc hashPtr.2
+
+  NEW Spc.CLS.PTR cpSpc
+  lda #0
+  CALL Spc.SpcIssueSamplePackUpload.MTD cpSpc
+  NEW Brightness.CLS.PTR objBrightness
+  lda #BRIGHTNESS.NONE
+  CALL Brightness.set.MTD objBrightness
+  NEW Msu1.CLS.PTR cpMsu
+  jsr cp.ui.init
+  ; Give the HUD atlas its own upload before scheduling the first picture.
+  stz.w cpState
+  jsr SavePC
+  rep #$31
+  lda.w cpState
+  bne +
+  inc.w cpState
+  rts
++ jsr q.opening
+  lda #1
+  jsr GLOBAL.checkFrameReachedSavePc
+  lda #BRIGHTNESS.FULL
+  CALL Brightness.set.MTD objBrightness
+
+  jsr SavePC
+  rep #$31
+  jsr cp.tick
+  jsr cp.ui.draw
+  rts
+
+q.opening:
+  ldx #cpEndVars-cpBegin-2
+- stz.w cpBegin,x
+  dex
+  dex
+  bpl -
+  lda #60
+  ldx.w pointerTop
+  cpx #VIDEO.TOP.PAL
+  bne +
+  lda #50
++ sta.w cpSeconds
+  lda #TQ.ID.INTRO
+  jmp q.show
+
+; Two KiB of battery RAM are mapped at $30:6000 on this HiROM.
+; Publish the signature last. A short or incompatible save is never followed.
+q.validate:
+  stz.w cpResume
+  lda.l $306000
+  cmp #$5154
+  bne q.invalid
+  lda.l $306002
+  cmp #TQ.SAVE
+  bne q.invalid
+  lda.l $306004
+  cmp #TQ.ID.DOORS
+  bcc q.invalid
+  cmp #TQ.COUNT
+  bcs q.invalid
+  lda.l $306006
+  cmp #TQ.ID.DOORS
+  bcc q.invalid
+  cmp #TQ.COUNT
+  bcs q.invalid
+  lda.l $30600a
+  beq q.invalid
+  cmp #4
+  bcs q.invalid
+  jsr q.sum
+  cmp.l $30600c
+  bne q.invalid
+  inc.w cpResume
+q.invalid:
+  rts
+q.sum:
+  clc
+  lda #TQ.SAVE
+  eor.l $306004
+  rol a
+  eor.l $306006
+  rol a
+  eor.l $306008
+  rol a
+  eor.l $30600a
+  rts
+q.save:
+  lda #0
+  sta.l $306000
+  lda #TQ.SAVE
+  sta.l $306002
+  lda.w cpRoom
+  sta.l $306004
+  lda.w cpCheckpoint
+  sta.l $306006
+  lda.w cpItems
+  sta.l $306008
+  lda.w cpLives
+  sta.l $30600a
+  jsr q.sum
+  sta.l $30600c
+  lda #$5154
+  sta.l $306000
+  rts
+
+q.title:
+  jsr q.validate
+  lda #1
+  sta.w cpState
+  lda.w cpResume
+  sta.w cpCursor
+  lda #TQ.ID.TITLE
+  jmp q.show
+
+q.show:
+  sta.w cpRoom
+  stz.w cpClock
+  stz.w cpTicks
+  stz.w cpPaused
+  stz.w cpFlash
+  inc.w cpDirty
+  lda.w cpRoom
+  CALL Msu1.playVideo.MTD cpMsu
+  rts
+
+cp.tick:
+  rep #$31
+  lda.w GLOBAL.currentFrame
+  bne +
+    rts
++ dec a
+  sta.w cpClock
+  lda.w inputDevice.trigger
+  sta.w cpButtons
+  lda.w cpFlash
+  beq +
+  dec.w cpFlash
+  bne +
+  inc.w cpDirty
++ lda.w cpState
+  beq q.intro
+  cmp #1
+  bne +
+  jmp q.menu
++
+  cmp #6
+  bcs q.endCheck
+  lda.w cpButtons
+  bit #JOY_BUTTON_START
+  beq q.pauseCheck
+  inc.w cpDirty
+  lda.w cpPaused
+  eor #1
+  sta.w cpPaused
+  lda.w cpState
+  cmp #2
+  bne +
+  lda.w cpPaused
+  beq q.unpause
+  CALL Msu1.pause.MTD cpMsu
++ rts
+q.unpause:
+  CALL Msu1.resume.MTD cpMsu
+  rts
+q.pauseCheck:
+  lda.w cpPaused
+  beq q.action
+  lda.w cpButtons
+  bit #JOY_BUTTON_SELECT
+  beq +
+  jmp q.title
++ rts
+q.action:
+  lda.w cpState
+  cmp #2
+  bne +
+  jmp q.play
++ cmp #3
+  bne +
+  jmp q.choose
++ cmp #4
+  bne +
+  jmp q.bag
++ lda.w cpButtons
+  beq +
+  jmp q.close
++ rts
+q.endCheck:
+  jmp q.ending
+q.intro:
+  lda.w cpButtons
+  bit #JOY_BUTTON_START | JOY_BUTTON_A | JOY_BUTTON_B
+  bne +
+  CALL Msu1.isDone.MTD cpMsu
+  bcc ++
++ jmp q.title
+++ rts
+q.menu:
+  lda.w cpButtons
+  bit #JOY_BUTTON_START | JOY_BUTTON_A
+  bne q.start
+  bit #JOY_DIR_UP | JOY_DIR_DOWN | JOY_DIR_LEFT | JOY_DIR_RIGHT | JOY_BUTTON_SELECT
+  beq +
+  lda.w cpResume
+  beq +
+  lda.w cpCursor
+  eor #1
+  sta.w cpCursor
+  jmp q.click
++ rts
+q.start:
+  stz.w cpMagic
+  lda #3
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  lda.w cpCursor
+  beq q.new
+  lda.l $306006
+  sta.w cpCheckpoint
+  lda.l $306008
+  sta.w cpItems
+  lda.l $30600a
+  sta.w cpLives
+  lda.l $306004
+  jmp q.enter
+q.new:
+  lda #3
+  sta.w cpLives
+  stz.w cpItems
+  lda #TQ.ID.DOORS
+  sta.w cpCheckpoint
+  lda #TQ.ID.PROLOGUE
+  jmp q.enter
+
+; A target is a chapter index, a terminal action or a high-bit-tagged
+; branch record. Each branch tests one item and has two further targets.
+q.follow:
+  bpl q.direct
+  and #$7fff
+  tax
+  lda.l cpData,x
+  bit.w cpItems
+  beq +
+  lda.l cpData+2,x
+  bra q.follow
++ lda.l cpData+4,x
+  bra q.follow
+q.direct:
+  cmp #$7fff
+  beq q.win
+  cmp #$7ffd
+  bcc q.enter
+  beq q.again
+  lda.w cpCheckpoint
+  bra q.lost
+q.again:
+  lda.w cpPrevious
+q.lost:
+  sta.w cpPending
+  lda #2
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  dec.w cpLives
+  beq q.continue
+  lda.w cpPending
+  jsr q.enter
+  lda #1
+  sta.w cpHint
+  lda.w cpSeconds
+  sta.w cpFlash
+  rts
+q.continue:
+  lda #6
+  sta.w cpState
+  lda #TQ.ID.CONTINUE
+  jmp q.show
+q.win:
+  lda #3
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  lda #7
+  sta.w cpState
+  lda #TQ.ID.VICTORY
+  jmp q.show
+
+; 64-byte records keep the arithmetic independent of chapter count.
+; +0 auto, +2 flags, +4 grants, +6 pickup bit, +8 pickup exit, +10 count,
+; +12 choices, +20 spell exits, +52 title, +54 captions, +62 hint.
+q.enter:
+  sta.w cpRoom
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  asl a
+  tax
+  stx.w cpRow
+  lda.l cpData+2,x
+  bit #1
+  beq +
+  lda.w cpRoom
+  sta.w cpCheckpoint
++ lda.l cpData+2,x
+  bit #2
+  beq +
+  lda #3
+  sta.w cpLives
++ stz.w cpCursor
+  lda #2
+  sta.w cpState
+  lda.l cpData+4,x
+  ora.w cpItems
+  cmp.w cpItems
+  beq q.replay
+  sta.w cpItems
+  lda #1
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  jsr q.replay
+  stz.w cpHint
+  lda.w cpSeconds
+  sta.w cpFlash
+  rts
+q.replay:
+  lda #2
+  sta.w cpState
+  lda.w cpRoom
+  jmp q.show
+
+q.play:
+  lda.w cpButtons
+  bit #JOY_BUTTON_R
+  beq q.wait
+  ldx.w cpRow
+  lda.l cpData,x
+  bne q.advance
+  CALL Msu1.seekLast.MTD cpMsu
+  rts
+q.wait:
+  CALL Msu1.isDone.MTD cpMsu
+  bcc +
+q.advance:
+  ldx.w cpRow
+  lda.l cpData,x
+  beq q.prompt
+  jmp q.follow
++ rts
+q.prompt:
+  lda.w cpRoom
+  sta.w cpPrevious
+  jsr q.save
+  lda #8
+  sta.w cpTimer
+  stz.w cpTicks
+q.close:
+  stz.w cpFlash
+  inc.w cpDirty
+  lda #3
+  sta.w cpState
+  rts
+
+q.choose:
+  lda.w cpRoom
+  cmp #TQ.ID.DOORS
+  bne q.normal
+  inc.w cpTicks
+  lda.w cpTicks
+  cmp.w cpSeconds
+  bcc +
+  stz.w cpTicks
+  inc.w cpDirty
+  dec.w cpTimer
+  bne +
+  lda #TQ.ID.DOORS
+  sta.w cpPending
+  jmp q.continue
++ bra q.directions
+q.normal:
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  beq +
+  jmp q.replay
++ bit #JOY_BUTTON_SELECT
+  beq +
+  inc.w cpDirty
+  lda #5
+  sta.w cpState
+  rts
++ bit #JOY_BUTTON_X
+  beq +
+  jmp q.openBag
++ bit #JOY_BUTTON_Y
+  beq q.directions
+  ldx.w cpRow
+  lda.l cpData+6,x
+  beq q.directions
+  bit.w cpItems
+  bne q.directions
+  lda.l cpData+8,x
+  jmp q.follow
+q.directions:
+  ldx.w cpRow
+  lda.l cpData+10,x
+  beq q.noOption
+  sta.w cpTemp
+  lda.w cpButtons
+  bit #JOY_BUTTON_A
+  bne q.select
+  bit #JOY_DIR_LEFT | JOY_DIR_UP
+  bne q.back
+  bit #JOY_DIR_RIGHT | JOY_DIR_DOWN
+  beq +
+  inc.w cpCursor
+  lda.w cpCursor
+  cmp.w cpTemp
+  bcc q.click
+  stz.w cpCursor
+  bra q.click
++ rts
+q.back:
+  lda.w cpCursor
+  bne +
+  lda.w cpTemp
+  sta.w cpCursor
++ dec.w cpCursor
+q.click:
+  inc.w cpDirty
+  stz.w cpFlash
+  lda #0
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  rts
+q.select:
+  lda.w cpCursor
+  asl a
+  clc
+  adc.w cpRow
+  tax
+  lda.l cpData+12,x
+  jmp q.follow
+q.noOption:
+  lda.w cpButtons
+  bit #JOY_BUTTON_A
+  bne q.openBag
+  rts
+
+q.openBag:
+  lda.w cpItems
+  bne +
+  jmp q.notice
++ lda #4
+  sta.w cpState
+  jsr q.owned
+  bne q.click
+  bra q.nextItem
+q.bag:
+  lda.w cpButtons
+  bit #JOY_BUTTON_X | JOY_BUTTON_B
+  beq +
+  jmp q.close
++ bit #JOY_BUTTON_A
+  bne q.cast
+  bit #JOY_DIR_LEFT | JOY_DIR_UP
+  bne q.prevItem
+  bit #JOY_DIR_RIGHT | JOY_DIR_DOWN
+  beq +
+q.nextItem:
+  inc.w cpMagic
+  lda.w cpMagic
+  and #15
+  sta.w cpMagic
+  jsr q.owned
+  beq q.nextItem
+  jmp q.click
++ rts
+q.prevItem:
+  dec.w cpMagic
+  lda.w cpMagic
+  and #15
+  sta.w cpMagic
+  jsr q.owned
+  beq q.prevItem
+  jmp q.click
+q.owned:
+  lda.w cpMagic
+  asl a
+  tax
+  lda.l q.bits,x
+  and.w cpItems
+  rts
+q.bits:
+  .dw 1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768
+q.cast:
+  lda.w cpMagic
+  asl a
+  clc
+  adc.w cpRow
+  tax
+  lda.l cpData+20,x
+  beq q.notice
+  jmp q.follow
+q.notice:
+  inc.w cpDirty
+  lda.w cpSeconds
+  sta.w cpFlash
+  lda #2
+  CALL Spc.SpcPlaySoundEffect.MTD cpSpc
+  rts
+q.ending:
+  lda.w cpButtons
+  bit #JOY_BUTTON_B
+  bne +
+  bit #JOY_BUTTON_START | JOY_BUTTON_A
+  beq ++
+  lda.w cpState
+  cmp #6
+  bne +
+  lda #3
+  sta.w cpLives
+  lda.w cpPending
+  jmp q.enter
++ jmp q.title
+++ rts
+
+.include "src/cp_ui.inc"

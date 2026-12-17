@@ -1,0 +1,47 @@
+THAYER'S QUEST   |   SNES + MSU-1
+
+Build the game using BUILD.md. Copy distribution/ to your SD card.
+Keep ThayersQuest.sfc, ThayersQuest.msu and all 151 numbered PCM files
+together under their original names. Open ThayersQuest.sfc. For emulation
+use an MSU-1 capable emulator such as Snes9x. The game uses a standard pad.
+
+STARTING OUT
+Press Start to leave the preview, then Start or A to begin. If you have a
+save, choose Continue or New Quest with the D-pad. The first trial gives
+you eight seconds once the doors appear. All later choices wait for you.
+
+DURING A MOVIE
+  R        Jump to the decision or skip a transition.
+  Start    Pause or resume. Press Select while paused to go to the title.
+
+WHEN THE MOVIE STOPS
+  D-pad    Cycle the choices shown above the picture.
+  A        Confirm the highlighted choice.
+  X        Open your pack. Cycle with the D-pad. Press A to use an item
+           or cast a spell. Press B or X to close the pack.
+  Y        Try to take the item named at the top of the screen.
+  Select   Read a hint. Press B to return.
+  B        Replay this scene.
+  Start    Pause. Press Select while paused to return to the title.
+
+The numbers in the movie refer to the original keyboard. Match the words
+or numbers in the top strip with the option you want and press A. Dots
+between the arrows show your cursor position. Magic and pickups can work
+even when the movie has no numbered option for them. Some objects are
+dangerous to touch. Check the hint if you are unsure.
+
+SAVES AND LIVES
+You start with three hearts. A mistake can send you to the previous
+choice or a nearby checkpoint. Some locations heal you. If you run out,
+press A to continue with your items or B to go back to the title.
+
+The cartridge saves automatically at each decision. Continue replays the
+saved scene. Press R to return straight to the decision. A new quest
+replaces the previous save when it reaches the doors. Let the flash cart
+or emulator finish saving before removing the card or shutting down.
+
+This is a reconstruction for the SNES. The movie supplies the action
+and dialogue. The adventure logic and controller menus are new. There
+is no coin timer, point ranking, item dropping or carrying limit.
+
+For a complete solution, open WALKTHROUGH.txt. It contains spoilers.

@@ -1,2 +1,92 @@
-# SNES-ThayersQuest
-SNES MSU-1 ThayersQuest
+# Thayer's Quest for SNES MSU-1
+
+Thayer travels through Weigard, Illes and Iscar. Use a standard SNES pad to
+choose a path, learn spells, collect relics and face Sorsabal. The game has
+151 video chapters, 114 decision scenes, 16 spells and objects, local retries,
+healing, hints, replay and one automatic save.
+
+[PLAY.txt](PLAY.txt) covers the controls. [BUILD.md](BUILD.md) explains the
+Windows launcher, the command line build and the supported capture.
+[WALKTHROUGH.txt](WALKTHROUGH.txt) contains the tested all-items solution.
+
+## About this adaptation
+
+The supplied DAPHNE set contains the film and sound. It does not include
+the arcade program. The SNES runs a new adventure script built from the
+visible choices, dialogue, action shots and reference material below.
+The film sometimes lists the same destinations under different numbers.
+The HUD shows the number and name for the current scene. Use the D-pad and
+A to choose. X opens the inventory and Y tries a pickup, including hidden
+actions absent from the filmed menu.
+
+The opening trial has an eight-second deadline. Later choices wait for
+input. The three-heart system allows continues with your inventory.
+Items remain in the pack. This version omits the coin clock, original
+score ranks, wound-based carrying limits and item dropping. Some paths
+and consequences are inferred. The original keyboard and speech
+synthesizer are not emulated.
+
+## Inside the build
+
+- The 65C816 game in `src/main.script` runs on the MSU-1 video engine.
+  The 1 MiB HiROM header enables 2 KiB of save RAM. Each decision saves
+  the scene, checkpoint, pack and lives with a build tag and checksum.
+- `tools/weigard.py`, `tools/illes.py` and `tools/iscar.py` hold the cuts
+  and exits. Frame ranges start at the first picture of tq.m2v, include
+  their start and exclude their end. The DAPHNE offset does not shift
+  the soundtrack relative to the video.
+- `tools/q_campaign.py` compiles 64-byte scene records, conditional
+  destinations and HUD rows into bank 14. Keep the ROM and media built
+  from the same revision. Rebuild the game after changing scene order.
+- `tools/q_color.py` deinterlaces the film and scales it to 256 by 160.
+  The converter fits eight 4bpp tile palettes to each shot, with a small
+  preference for the previous palette on a stationary tile. The controls
+  use separate sprite palettes above the picture.
+- `tools/q_media.py` selects the appropriate left or right dialogue for
+  each cut, sends it to both speakers and fades the edges over 88 samples.
+  The movie runs at 15000/1001 frames per second with 44.1 kHz PCM.
+- Consecutive pictures stream sequentially. R uses the chapter's frame
+  pointer table to jump to the actual decision picture. It mutes the
+  abandoned PCM track and waits for pending DMA before the next transfer.
+
+## Reassemble and test
+
+Bring your own copy of the supported DAPHNE media. The repository
+includes WLA-DX for x86-64 Linux. Follow [BUILD.md](BUILD.md) to set up
+Linux or WSL, then run these commands from the project directory.
+
+```sh
+make -j4
+make test
+make game SOURCE_DISC="/path/to/Thayer's Quest_2.zip.001"
+python3 tools/check_assets.py "/path/to/tq.daphne"
+python3 tools/check_game.py /path/to/snes9x_libretro.so --mode all --natural
+python3 tools/check_game.py /path/to/snes9x_libretro.so --mode short
+python3 tools/check_game.py /path/to/snes9x_libretro.so --mode regress
+```
+
+Assembly and graph tests need no disc files. The asset checker uses the
+cache from the media build. The emulator tests use the symbol file from
+assembly and drive the game with ordinary controller presses. They compare
+the displayed decision pictures against independently decoded MSU data.
+The optional CPU tests in `tools/check_msu_runtime.py` and
+`tools/check_cp_input.py` use py65 and tmr4/py65816 on PYTHONPATH.
+
+The assembled ROM has the NTSC region byte. Snes9x completed the 79-decision
+all-items route on NTSC and the 66-decision shortcut on a PAL test copy.
+Both runs passed at normal movie speed and with R skips. The converter
+was run on Linux. The Windows launcher and physical SNES / flash cartridge
+still need testing.
+
+## Credits and references
+
+The engine builds on [SNES VideoPlayer](https://github.com/astrobleem/SNES-VideoPlayer)
+and [Super Don Quix-Ote](https://github.com/astrobleem/SNES-SuperDonQuixOte).
+See LICENSE-VideoPlayer and tools/wla-dx-9.5-svn/LICENSE. The original
+film and soundtrack belong to their respective owners. The repository
+contains no LaserDisc images, game ROMs, video or audio.
+
+- [RDI operation and service manual](https://www.arcade-museum.com/manuals-videogames/T/ThayersQuest_OperationServiceManual.pdf#page=25)
+- [Arcade notes and revisions](https://www.ataricompendium.com/game_library/easter_eggs/arcade/arcadethayersquest.html)
+- [Arcade and DVD differences](https://www.digitpress.com/reviews/thayersquest_dvd.htm)
+- [DVD walkthrough](https://gamefaqs.gamespot.com/dvd/939958-thayers-quest/faqs/48693)

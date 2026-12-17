@@ -1,0 +1,104 @@
+THAYER'S QUEST   |   ALL 16 ITEMS   |   SPOILERS
+
+This is one tested route through the SNES adaptation. Other routes work.
+Wait for each decision or press R during the movie. For a numbered exit,
+find the matching words with the D-pad and press A. X opens the pack.
+Choose the listed spell or item and press A. Y attempts a pickup.
+
+
+THE FIRST TRIAL
+
+   1.  Test of magic            A  3 Left door
+
+WEIGARD
+
+   2.  Druce                    A  2 Glendoe
+   3.  Glendoe                  A  3 Outskirts
+   4.  Village outskirts        A  2 Bare path
+   5.  The marsh wastes         Y  Take Cold fire
+   6.  Cold fire                A  2 Misty path
+   7.  The mist creatures       X  Use Cold fire
+   8.  Beyond the mist          A  3 Rocky path
+   9.  The bound crystal        X  Use Release
+  10.  Crystal of Lothar        A  2 Narrow path
+  11.  A voice in the wind      A  1 Leave moors
+  12.  The dryads               Y  Take Wood elf staff
+  13.  Wood elf staff           A  2 Forest path
+  14.  Nigel the huntsman       A  2 Forest clearing
+  15.  The fairy circle         X  Use Seeing
+  16.  Fairies revealed         X  Use Wood elf staff
+  17.  The fairy gift           A  4 Crystal castle
+  18.  The Familiars            X  Use Crystal of Lothar
+  19.  The way is open          A  2 Into castle
+  20.  Castle of crystal        A  3 Bronze door
+  21.  The black mace           Y  Take Black mace
+  22.  Castle entrance          A  1 Bare path
+  23.  Border of Illes          A  1 Illes
+
+ILLES
+
+  24.  Kingdom of Illes         A  3 High ground
+  25.  Sandstorm                A  2 Saltflats
+  26.  The three elementals     X  Use Cold fire
+  27.  Escape to the hills      A  3 Hills
+  28.  The lost mines           A  2 Hills
+  29.  The white monk           A  4 Temple of Cibar
+  30.  Temple of Cibar          Y  Take Sceptre
+  31.  Talisman sceptre         A  3 Temple entrance
+  32.  Temple entrance          A  3 Desert valley
+  33.  Moving dunes             A  1 Oasis
+  34.  Amazons of the oasis     X  Use Sceptre
+  35.  Enchanted bow            A  1 Open desert
+  36.  Dunespeople              X  Use Sceptre
+  37.  The dunes camp           A  3 Follow the tribe
+  38.  The dunes elder          Y  Take Onyx seal
+  39.  Great onyx seal          A  4 Attend feast
+  40.  Feast of the dunes       A  3 High ground
+  41.  High ground              A  3 Temple of Cibar
+  42.  Temple entrance          A  2 Enter temple
+  43.  Vestibule                A  4 Catacombs
+  44.  Catacombs                A  2 Tunnel
+  45.  Above the clouds         A  3 Hilltop building
+  46.  Cloud Keep               A  2 Enter Cloud Keep
+  47.  At the summit            A  3 Enter
+  48.  Feldon                   A  3 Iscar
+
+THE GOLDEN CHALICE
+
+  49.  Sea pavilion             Y  Take Golden chalice
+  50.  Golden chalice           A  4 Down the coast
+  51.  Coastal road             A  3 Illes
+  52.  Feldon                   X  Use Golden chalice
+  53.  Hunting horn             A  3 Iscar
+
+ISCAR AND THE BLACK KEEP
+
+  54.  Iscar shore              A  2 Inland
+  55.  Last battlefield         A  1 Woods
+  56.  Hedge maze               X  Use Enchanted bow
+  57.  A golden trail           A  2 Golden path
+  58.  Heart of the maze        Y  Take Orb of Quoid
+  59.  Orb of Quoid             A  4 Wide path
+  60.  The hedge master         A  1 Wide path
+  61.  Last battlefield         A  2 Ruins
+  62.  Castle ruins             X  Use Orb of Quoid
+  63.  Pentacle coins           A  2 Coast
+  64.  A voice on the wind      A  4 Palace
+  65.  Torlok's palace          A  3 Into palace
+  66.  The throne room          X  Use Coins
+  67.  A secret passage         A  2 Secret tunnel
+  68.  Black Keep               A  2 Keep entrance
+  69.  The lizard guards        X  Use Hunting horn
+  70.  The hunting horn         A  1 Tower entrance
+  71.  The tower                Y  Take Blood sword
+  72.  Blood sword              A  3 Leave
+  73.  Last battlefield         X  Use Blood sword
+  74.  Silver wheat             A  3 Ruins
+  75.  Empty chest              A  4 Other ruins
+
+THE PASS AND THE FINAL BATTLE
+
+  76.  Mountain road            A  2 Mountains
+  77.  Keeper of the pass       X  Use Silver wheat
+  78.  The bridge               A  2 Far reaches
+  79.  Sorsabal                 X  Use Black mace
