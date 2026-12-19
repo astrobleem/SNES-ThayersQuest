@@ -126,13 +126,29 @@ q.ui.hint:
   sta.w cpPanel
   ldx #512
   jsr q.ui.layout
-  lda.w cpRoom
+  lda.w cpEmpty
+  beq +
+  ldx #:qEmptyTip
+  stx.w cpBank
+  lda #qEmptyTip
+  bra q.ui.message
++ lda.w cpRoom
+  cmp #TQ.ID.W_ROCK
+  bne q.ui.normalHint
+  ldx.w cpUndoRoom
+  beq q.ui.normalHint
+  ldx #:qUndoTip
+  stx.w cpBank
+  lda #qUndoTip
+  bra q.ui.message
+q.ui.normalHint:
   asl a
   asl a
   tax
   lda.l qMenuHints+2,x
   sta.w cpBank
   lda.l qMenuHints,x
+q.ui.message:
   ldy #768
   jsr q.ui.tiles
   lda #$e400

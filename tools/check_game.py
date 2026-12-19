@@ -118,7 +118,7 @@ class Console:
     def require(self, condition, message):
         if not condition:
             fields = ('cpState', 'cpItems', 'cpRoom', 'cpMagic', 'cpCursor', 'cpClock',
-                      'cpPrevious', 'cpLives', 'cpPaused', 'cpFlash', 'cpCheckpoint', 'cpTimer',
+                      'cpPrevious', 'cpLives', 'cpSpent', 'cpUndoRoom', 'cpPaused', 'cpFlash', 'cpCheckpoint', 'cpTimer',
                       'GLOBAL.currentChapter', 'GLOBAL.currentFrame')
             details = ' '.join(f'{k}={self.word(k)}' for k in fields if k in self.symbols)
             raise AssertionError(f'Tick {self.tick_count} — {message}\n{details}')
@@ -220,7 +220,9 @@ class Console:
         self.require(self.frame[31:186].max() > 0, f'Black picture on {key}')
         self.check_picture(key, count)
         self.require(self.word('cpCursor') == 0, 'Cursor not initialized')
-        pickup = bool(scene.take and not self.word('cpItems') & q.BITS[scene.take[0]])
+        held, spent = self.word('cpItems'), self.word('cpSpent')
+        self.require(not (held & spent) and not (spent & ~q.CONSUMABLES), 'Invalid inventory')
+        pickup = bool(scene.take and not (held | spent) & q.BITS[scene.take[0]])
         rows = len(scene.options) + pickup + (key != 'doors')
         self.require(self.word('cpRows') == rows, f'Wrong number of menu rows at {key}')
 
@@ -263,7 +265,10 @@ class Console:
         self.idle(100)
         self.require(self.word('cpLives') == 3 and self.peak > 500, 'Unexpected death or silent game')
         if all_items:
-            self.require(self.word('cpItems') == 0xffff, 'Not all 16 items collected')
+            held, spent = self.word('cpItems'), self.word('cpSpent')
+            self.require(held | spent == 0xffff, 'Not all 16 items collected')
+            self.require(spent == q.mask('SEE RELEASE STAFF') and not (held & spent),
+                         'Unexpected inventory at victory')
         print(f'PASS {len(route)} decisions, inventory {self.word("cpItems"):04x}, '
               f'{self.tick_count} refreshes, peak {self.peak}, victory')
         self.tap(START)
@@ -301,6 +306,8 @@ class Console:
         self.require(self.word('cpMagic') == 2, 'Inventory did not wrap')
         self.tap(A)
         self.require(self.word('cpState') == BAG and self.word('cpFlash'), 'No wrong spell feedback')
+        self.require(self.word('cpItems') == 7 and not self.word('cpSpent'),
+                     'A rejected selection used up a scroll')
         self.tap(B)
         self.tap(B)
         self.wait(cpState=PLAY)
@@ -351,11 +358,88 @@ class Console:
         self.tap(A)
         self.prompt('w_crystal')
         self.require(self.word('cpItems') & q.BITS['CRYSTAL'], 'Release failed')
+        self.require(self.word('cpSpent') == q.BITS['RELEASE'] and not self.word('cpUndoRoom'),
+                     'Release at the crystal must be final')
         self.move('1')
         self.prompt('w_marsh')
         self.tap(Y)
         self.require(self.word('cpState') == CHOICE, 'Duplicate pickup remained active')
         print('PASS crystal Take, inventory, Release and hidden pickup')
+
+    def check_pack(self, expected):
+        self.require(self.word('cpItems') == q.mask(expected), f'Expected {expected!r}')
+        self.tap(X)
+        if not expected:
+            self.wait(cpState=HINT, cpEmpty=1)
+        else:
+            self.wait(cpState=BAG)
+            bits = [q.BITS[name] for name in expected.split()]
+            for button in (RIGHT, LEFT):
+                found = []
+                for _ in bits:
+                    found.append(1 << self.word('cpMagic'))
+                    self.tap(button)
+                self.require(sorted(found) == sorted(bits) and
+                             1 << self.word('cpMagic') == found[0], 'Stale or missing pack entry')
+        self.tap(B)
+        self.wait(cpState=CHOICE)
+
+    def spells(self):
+        def follow(steps):
+            for room, action in steps:
+                self.prompt(room)
+                self.move(action)
+
+        def resume(room, restart=False):
+            self.tap(START)
+            self.tap(SELECT)
+            self.wait(cpState=TITLE, cpResume=1)
+            self.idle(16)
+            if restart:
+                self.tap(LEFT)
+            self.tap(A)
+            self.prompt(room)
+
+        self.new()
+        follow([('doors','2'), ('w_start','2'), ('w_falls','@UNDERSTAND'),
+                ('w_heal','1'), ('w_dryads','1'), ('w_nigel','2'), ('w_clearing','@SEE')])
+        self.prompt('w_seen')
+        self.check_pack('RELEASE')
+        resume('w_seen')
+        self.check_pack('RELEASE')
+        self.move('3')
+        follow([('w_dryads','Y'), ('w_staff','2'), ('w_seen','@STAFF')])
+        self.prompt('w_gift')
+        self.check_pack('RELEASE')
+        resume('w_gift')
+        self.check_pack('RELEASE')
+        self.move('2')
+        follow([('w_deserted','1'), ('w_nigel','1'), ('w_advice','2'),
+                ('w_deserted','3'), ('w_guard','@RELEASE')])
+        self.prompt('w_scrolls')
+        self.check_pack('')
+        resume('w_scrolls')
+        self.check_pack('')
+        self.tap(START)
+        self.tap(X)
+        self.prompt('w_guard')
+        self.check_pack('RELEASE')
+        self.require(not self.word('cpUndoRoom'), 'Undo remained in the restored scene')
+        resume('doors', restart=True)
+        self.require(not self.word('cpItems') and not self.word('cpSpent'), 'New game kept history')
+        self.move('2')
+        follow([('w_start','2'), ('w_falls','2'), ('w_marsh','3'), ('w_mist','@RELEASE'),
+                ('w_escape','1'), ('w_marsh','Y')])
+        self.prompt('w_fire')
+        resume('w_fire')
+        self.check_pack('SEE UNDERSTAND FIRE')
+        self.tap(START)
+        self.tap(X)
+        self.prompt('w_mist')
+        self.check_pack('SEE RELEASE UNDERSTAND')
+        self.require(not self.word('cpSpent') and not self.word('cpUndoRoom'),
+                     'Undo did not restore the original inventory')
+        print('PASS one-use spells, staff, fairy revisits, empty pack, autosave and both rewinds')
 
 
 def main():
@@ -363,7 +447,7 @@ def main():
     parser.add_argument('core', type=Path, help='Snes9x libretro core')
     parser.add_argument('--rom', type=Path, default=ROOT/'distribution'/(NAME+'.sfc'))
     parser.add_argument('--sym', type=Path, default=ROOT/'build'/(NAME+'.sym'))
-    parser.add_argument('--mode', choices=['all', 'short', 'regress'], default='all')
+    parser.add_argument('--mode', choices=['all', 'short', 'regress', 'spells'], default='all')
     parser.add_argument('--natural', action='store_true', help='Let each clip play through')
     args = parser.parse_args()
     with ExitStack() as stack:
@@ -372,6 +456,8 @@ def main():
         print('PAL' if game.pal else 'NTSC')
         if args.mode == 'regress':
             game.regress()
+        elif args.mode == 'spells':
+            game.spells()
         else:
             game.complete(args.natural, args.mode == 'all')
 

@@ -148,7 +148,10 @@ cp.ui.rows:
   lda.w cpPaused
   beq +
   lda #TQ.PAUSE
-  ldx #TQ.RETURN
+  ldx.w cpUndoRoom
+  beq ++
+  lda #TQ.UNDO
+++ ldx #TQ.RETURN
   bra cp.ui.set
 + lda.w cpState
   asl a
@@ -194,6 +197,9 @@ cp.ui.movie:
   ldx #TQ.LOSS
   bra cp.ui.bottom
 + ldx #TQ.PLAY
+  lda.w cpUndoRoom
+  beq cp.ui.bottom
+  ldx #TQ.SPENT
 cp.ui.bottom:
   stx.w cpBottom
   rts

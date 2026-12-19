@@ -22,7 +22,18 @@ temporarily hides the panel so you can inspect the whole picture.
 
 The opening trial has an eight-second deadline. Later choices wait for
 input. The three-heart system allows continues with your inventory.
-Items remain in the pack. This version omits the coin clock, original
+Seeing, Release and Understanding are single-use scrolls. A rejected
+selection keeps the scroll. The fairies keep the staff after the handoff
+and the route to the castle stays open. If you spend Release at the mist
+or the Familiars, press Start and then X to rewind to just before the
+cast. This reverses all progress made since that decision.
+
+Existing saves load automatically. The previous build recorded which
+items you picked up but did not record their use. On import we infer
+spending only where your progress establishes it. Keep a backup of
+your save if you plan to switch back to an older ROM.
+
+This version omits the coin clock, original
 score ranks, wound-based carrying limits and item dropping. Some paths
 and consequences are inferred. The original keyboard and speech
 synthesizer are not emulated.
@@ -31,7 +42,8 @@ synthesizer are not emulated.
 
 - The 65C816 game in `src/main.script` runs on the MSU-1 video engine.
   The 1 MiB HiROM header enables 2 KiB of save RAM. Each decision saves
-  the scene, checkpoint, pack and lives with a build tag and checksum.
+  the scene, checkpoint, pack, spent items and lives. The checksum
+  covers both the current state and the optional pre-cast decision.
 - `tools/weigard.py`, `tools/illes.py` and `tools/iscar.py` hold the cuts
   and exits. Frame ranges start at the first picture of tq.m2v, include
   their start and exclude their end. The DAPHNE offset does not shift
@@ -45,7 +57,9 @@ synthesizer are not emulated.
   use separate sprite palettes.
 - `tools/q_overlay.py` compiles the decision panels, inventory and hints.
   `src/q_overlay.inc` loads them into sprite memory during decisions.
-  The overlay leaves the movie, chapter indices and save signature intact.
+  The overlay leaves the movie and chapter indices intact. The clips
+  for a second use of Seeing or Release in later kingdoms retain their
+  original indices for compatibility with existing media and saves.
 - `tools/q_media.py` selects the appropriate left or right dialogue for
   each cut, sends it to both speakers and fades the edges over 88 samples.
   The movie runs at 15000/1001 frames per second with 44.1 kHz PCM.
@@ -67,6 +81,7 @@ python3 tools/check_assets.py "/path/to/tq.daphne"
 python3 tools/check_game.py /path/to/snes9x_libretro.so --mode all --natural
 python3 tools/check_game.py /path/to/snes9x_libretro.so --mode short
 python3 tools/check_game.py /path/to/snes9x_libretro.so --mode regress
+python3 tools/check_game.py /path/to/snes9x_libretro.so --mode spells
 ```
 
 Assembly and graph tests need no disc files. The asset checker uses the

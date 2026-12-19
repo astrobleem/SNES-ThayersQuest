@@ -30,10 +30,21 @@ are shortcuts. The pack shows four entries per page. Keep moving to
 reach the next page. Some objects are dangerous to touch. Select gives
 a hint. Only the two exits are available during the opening trial.
 
+SPELLS AND GIFTS
+Seeing, Release and Understanding each work once. A "No effect here"
+message leaves the scroll in your pack. The fairies stay visible until
+you give them the staff. They keep the staff and the route stays open.
+
+If you spend Release too early, press Start and then X to return to
+the decision before that cast. This also undoes any later progress.
+
 SAVES AND LIVES
 You start with three hearts. A mistake can send you to the previous
 choice or a nearby checkpoint. Some locations heal you. If you run out,
 press A to continue with your items or B to go back to the title.
+
+Old saves import automatically. Back up your save before testing if you
+want to return to the previous ROM. It cannot read the new save format.
 
 The cartridge saves automatically at each decision. Continue replays the
 saved scene. Press R to return straight to the decision. A new quest

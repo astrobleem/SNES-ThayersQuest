@@ -263,8 +263,7 @@ def hint_frame():
     return oam,large(im)
 
 
-def hint_text(s):
-    label=s.hint or 'Try another path or item'
+def hint_text(label):
     im,d=new(8)
     edges(d,0,8)
     assert len(label)<=29
@@ -296,6 +295,8 @@ def build(out):
     emit('qMenuHeads',heads)
     emit('qMenuItems',items)
     emit('qHintFrame',frame)
+    emit('qEmptyTip',hint_text('Your pack is empty'))
+    emit('qUndoTip',hint_text('Start then X to undo Release'))
     layouts=[pack_oam,hint_oam]
     records=[]
     hints=[]
@@ -304,7 +305,7 @@ def build(out):
             records.append('  .dsb 32,0')
             hints.append('  .dsb 4,0')
             continue
-        hint=emit(f'qTip{i}',hint_text(s))
+        hint=emit(f'qTip{i}',hint_text(s.hint or 'Try another path or item'))
         hints.append(f'  .dw {hint}\n  .db :{hint},0')
         for take in (False, True):
             im,centers=panel(s,take and s.take)

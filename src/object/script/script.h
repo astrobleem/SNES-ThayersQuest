@@ -45,16 +45,24 @@
 .ramsection "Thayer's Quest game state" bank 0 slot 1
 cpBegin ds 0
 cpState dw
-cpLives dw
+; Two contiguous five-word records, matching the current SRAM format.
 cpRoom dw
+cpCheckpoint dw
+cpItems dw
+cpLives dw
+cpSpent dw
+cpUndoRoom dw
+cpUndoCheckpoint dw
+cpUndoItems dw
+cpUndoLives dw
+cpUndoSpent dw
+cpEmpty dw
 cpRow dw
 cpClock dw
 cpButtons dw
 cpPaused dw
-cpItems dw
 cpCursor dw
 cpMagic dw
-cpCheckpoint dw
 cpPrevious dw
 cpTop dw
 cpBottom dw

@@ -1,4 +1,6 @@
 """Walk every reachable adventure state and check the bank used by the SNES."""
+from __future__ import annotations
+
 from collections import defaultdict, deque
 from heapq import heappop, heappush
 from pathlib import Path
@@ -16,32 +18,61 @@ from build_game import read_rom
 # These four clips are dispatched by the title, victory and continue handlers.
 MENU = {'intro', 'title', 'victory', 'continue'}
 
+# The original chapter indices must stay valid for the existing MSU file.
+# By Illes the crystal and fairy encounters have consumed both of these
+# scrolls. Retain the clips and exact set of now-unavailable actions.
+ARCHIVED = {'i_drowned', 's_elder'}
+SPENT_EXITS = {('i_elements', '@RELEASE'), ('s_battle', '@SEE'),
+               ('s_maze', '@RELEASE'), ('s_maze', '@SEE')}
+
 
 class State(NamedTuple):
     key: str
     items: int = 0
     checkpoint: str = ''
     previous: str = ''
+    spent: int = 0
+    undo: State | None = None
+
+    @property
+    def acquired(self):
+        return self.items | self.spent
 
 
 def enter(scenes, state, key):
     """Apply gifts before testing exits, including on a return from a loss."""
     if key == 'win':
-        return State('win', state.items)
+        return State('win', state.items, spent=state.spent)
+    if key == 'w_clearing':
+        if state.spent & q.BITS['STAFF']:
+            key = 'w_deserted'
+        elif state.spent & q.BITS['SEE']:
+            key = 'w_seen'
     scene = scenes[key]
-    return State(key, state.items | q.mask(scene.give),
+    return State(key, state.items | (q.mask(scene.give) & ~state.spent),
                  key if scene.checkpoint else state.checkpoint,
-                 state.previous if scene.auto else key)
+                 state.previous if scene.auto else key,
+                 state.spent, state.undo)
 
 
 def moves(scenes, state, *, losses=True):
     scene = scenes[state.key]
+    if state.undo and not scene.auto:
+        yield 'undo', state.undo
     for action, expr in scene.exits():
-        if action == 'Y' and state.items & q.BITS[scene.take[0]]:
+        if action == 'Y' and state.acquired & q.BITS[scene.take[0]]:
             continue
-        if action.startswith('@') and not state.items & q.BITS[action[1:]]:
-            continue
-        key = q.resolve(expr, state.items)
+        after = state
+        if action.startswith('@'):
+            bit = q.BITS[action[1:]]
+            if not state.items & bit:
+                continue
+            if bit & q.CONSUMABLES:
+                undo = state.undo
+                if action == '@RELEASE' and state.key in ('w_mist', 'w_guard'):
+                    undo = state
+                after = state._replace(items=state.items & ~bit, spent=state.spent | bit, undo=undo)
+        key = q.resolve(expr, state.acquired)
         if key in ('death', 'retry'):
             if not losses:
                 continue
@@ -52,7 +83,7 @@ def moves(scenes, state, *, losses=True):
                 raise ValueError(f'No respawn target from {state}')
         if key != 'win' and key not in scenes:
             raise ValueError(f'{state.key} action {action} goes to unknown scene {key!r}')
-        yield action, enter(scenes, state, key)
+        yield action, enter(scenes, after, key)
 
 
 def prompts(parents, state):
@@ -120,15 +151,15 @@ def audit(scenes):
                 queue.append(state)
 
     reached = {s.key for s in parents}
-    unreachable = sorted(scenes.keys() - MENU - reached)
-    unused = sorted((s.key, action) for s in scenes.values() if s.key in reached
-                    for action, _ in s.exits() if (s.key, action) not in actions)
+    unreachable = scenes.keys() - MENU - reached
+    unused = {(s.key, action) for s in scenes.values() if s.key in reached
+              for action, _ in s.exits() if (s.key, action) not in actions}
     trapped = parents.keys() - can_win
     issues = []
-    if unreachable:
-        issues.append(f'Unreachable scenes: {unreachable}')
-    if unused:
-        issues.append(f'Never enabled: {unused}')
+    if unreachable != ARCHIVED:
+        issues.append(f'Unexpected change to archived scenes: {sorted(unreachable ^ ARCHIVED)}')
+    if unused != SPENT_EXITS:
+        issues.append(f'Unexpected change to unavailable actions: {sorted(unused ^ SPENT_EXITS)}')
     if dead:
         issues.append(f'No available actions in {len(dead)} states: {sorted({s.key for s in dead})}')
     if trapped:
@@ -144,6 +175,66 @@ class Quest(unittest.TestCase):
     def test_reachability(self):
         issues = audit(q.campaign())
         self.assertFalse(issues, '\n'.join(issues))
+
+    def walk(self, state, *actions):
+        scenes = q.campaign()
+        for action in actions:
+            exits = dict(moves(scenes, state))
+            self.assertIn(action, exits, state)
+            state = exits[action]
+            self.assertFalse(state.spent & state.items)
+        return state
+
+    def start(self):
+        return self.walk(enter(q.campaign(), State(''), 'prologue'), 'auto', '2')
+
+    def test_fairies_remember_seeing_and_staff(self):
+        # Find the fairies before picking up the staff, then return with it.
+        seen = self.walk(self.start(), '3', '1', '2', '@SEE')
+        self.assertEqual(seen.key, 'w_seen')
+        self.assertEqual(seen.spent, q.BITS['SEE'])
+        offered = self.walk(seen, '3', 'Y', '2')
+        self.assertEqual(offered.key, 'w_seen')
+        self.assertTrue(offered.items & q.BITS['STAFF'])
+        gift = self.walk(offered, '@STAFF')
+        self.assertEqual(gift.key, 'w_gift')
+        self.assertEqual(gift.spent, q.mask('SEE STAFF'))
+        # The forest now routes to advice and the empty clearing. Even on
+        # a direct return to the pickup scene, Take must stay unavailable.
+        advice = self.walk(gift, '2', '1', '1')
+        self.assertEqual(advice.key, 'w_advice')
+        self.assertEqual(self.walk(advice, '2').key, 'w_deserted')
+        dryads = enter(q.campaign(), gift, 'w_dryads')
+        self.assertNotIn('Y', dict(moves(q.campaign(), dryads)))
+
+    def test_return_to_druce_does_not_refill_scrolls(self):
+        healed = self.walk(self.start(), '2', '@UNDERSTAND')
+        back = self.walk(healed, '1', '1', '2', '1', '1', '2', 'auto')
+        self.assertEqual(back.key, 'w_start')
+        self.assertEqual(back.spent, q.BITS['UNDERSTAND'])
+        self.assertEqual(back.items, q.mask('SEE RELEASE'))
+        falls = self.walk(back, '2')
+        self.assertNotIn('@UNDERSTAND', dict(moves(q.campaign(), falls)))
+
+    def test_release_undo_restores_exact_prompt(self):
+        start = self.start()
+        mist = self.walk(start, '2', '2', '3')
+        # Spend Understanding as well. At the guard, the only remaining
+        # item is Release. Undo must be reachable with an empty pack.
+        guard = self.walk(start, '2', '@UNDERSTAND', '1', 'Y', '2', '@SEE', '@STAFF', '1')
+        empty = self.walk(guard, '@RELEASE')
+        self.assertEqual(empty.items, 0)
+        self.assertEqual(self.walk(empty, 'undo'), guard)
+        for before, detour in ((mist, ('1', 'Y')), (guard, ('1', '3', 'Y'))):
+            with self.subTest(room=before.key):
+                away = self.walk(before, '@RELEASE', *detour)
+                self.assertTrue(away.items & q.BITS['FIRE'])
+                self.assertTrue(away.spent & q.BITS['RELEASE'])
+                self.assertEqual(self.walk(away, 'undo'), before)
+        crystal = self.walk(start, '2', '3', '@RELEASE')
+        self.assertEqual(crystal.key, 'w_crystal')
+        self.assertEqual(crystal.spent, q.BITS['RELEASE'])
+        self.assertIsNone(crystal.undo)
 
     def play(self, route):
         scenes = q.campaign()
@@ -162,7 +253,7 @@ class Quest(unittest.TestCase):
             state = dict(moves(scenes, state, losses=False))[action]
         self.assertIsNone(next(steps, None))
         self.assertTrue({'w_start', 'i_entry', 's_coast', 'i_final'} <= {s.key for s in visited})
-        return state.items
+        return state
 
     def test_route(self):
         self.play(winning_route())
@@ -171,7 +262,10 @@ class Quest(unittest.TestCase):
         # The longer authored route also covers the optional maze and palace.
         route = ([('doors', '2')] + q.weigard.ROUTE + q.illes.ROUTE + q.iscar.ROUTE
                  + q.illes.ROUTE2 + q.iscar.ROUTE2 + q.illes.ROUTE3)
-        self.assertEqual(self.play(route), 0xffff)
+        end = self.play(route)
+        self.assertEqual(end.acquired, 0xffff)
+        self.assertEqual(end.spent, q.mask('SEE RELEASE STAFF'))
+        self.assertEqual(end.items, 0xffff ^ end.spent)
 
     def test_chapters(self):
         scenes = q.campaign()

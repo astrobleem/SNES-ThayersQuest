@@ -50,65 +50,7 @@ q.opening:
   lda #TQ.ID.INTRO
   jmp q.show
 
-; Two KiB of battery RAM are mapped at $30:6000 on this HiROM.
-; Publish the signature last. A short or incompatible save is never followed.
-q.validate:
-  stz.w cpResume
-  lda.l $306000
-  cmp #$5154
-  bne q.invalid
-  lda.l $306002
-  cmp #TQ.SAVE
-  bne q.invalid
-  lda.l $306004
-  cmp #TQ.ID.DOORS
-  bcc q.invalid
-  cmp #TQ.COUNT
-  bcs q.invalid
-  lda.l $306006
-  cmp #TQ.ID.DOORS
-  bcc q.invalid
-  cmp #TQ.COUNT
-  bcs q.invalid
-  lda.l $30600a
-  beq q.invalid
-  cmp #4
-  bcs q.invalid
-  jsr q.sum
-  cmp.l $30600c
-  bne q.invalid
-  inc.w cpResume
-q.invalid:
-  rts
-q.sum:
-  clc
-  lda #TQ.SAVE
-  eor.l $306004
-  rol a
-  eor.l $306006
-  rol a
-  eor.l $306008
-  rol a
-  eor.l $30600a
-  rts
-q.save:
-  lda #0
-  sta.l $306000
-  lda #TQ.SAVE
-  sta.l $306002
-  lda.w cpRoom
-  sta.l $306004
-  lda.w cpCheckpoint
-  sta.l $306006
-  lda.w cpItems
-  sta.l $306008
-  lda.w cpLives
-  sta.l $30600a
-  jsr q.sum
-  sta.l $30600c
-  lda #$5154
-  sta.l $306000
-  rts
+.include "src/q_save.inc"
 
 q.title:
   jsr q.validate
@@ -121,6 +63,7 @@ q.title:
 
 q.show:
   sta.w cpRoom
+  stz.w cpEmpty
   stz.w cpClock
   stz.w cpTicks
   stz.w cpPaused
@@ -145,7 +88,9 @@ cp.tick:
   bne +
   inc.w cpDirty
 + lda.w cpState
-  beq q.intro
+  bne +
+  jmp q.intro
++
   cmp #1
   bne +
   jmp q.menu
@@ -173,6 +118,12 @@ q.pauseCheck:
   lda.w cpPaused
   beq q.action
   lda.w cpButtons
+  bit #JOY_BUTTON_X
+  beq q.checkTitle
+  ldx.w cpUndoRoom
+  beq q.checkTitle
+  jmp q.undo
+q.checkTitle:
   bit #JOY_BUTTON_SELECT
   beq +
   jmp q.title
@@ -221,15 +172,12 @@ q.start:
   CALL Spc.SpcPlaySoundEffect.MTD cpSpc
   lda.w cpCursor
   beq q.new
-  lda.l $306006
-  sta.w cpCheckpoint
-  lda.l $306008
-  sta.w cpItems
-  lda.l $30600a
-  sta.w cpLives
-  lda.l $306004
+  jsr q.load
+  lda.w cpRoom
   jmp q.enter
 q.new:
+  jsr q.clearUndo
+  stz.w cpSpent
   lda #3
   sta.w cpLives
   stz.w cpItems
@@ -244,8 +192,10 @@ q.follow:
   bpl q.direct
   and #$7fff
   tax
-  lda.l cpData,x
-  bit.w cpItems
+  ; Branches test acquisition, including a staff already given away.
+  lda.w cpItems
+  ora.w cpSpent
+  and.l cpData,x
   beq +
   lda.l cpData+2,x
   bra q.follow
@@ -291,6 +241,27 @@ q.win:
 ; +0 auto, +2 flags, +4 grants, +6 pickup bit, +8 pickup exit, +10 count,
 ; +12 choices, +20 spell exits, +52 title, +54 captions, +62 hint.
 q.enter:
+  ; Revealing the fairies and giving them the staff are permanent.
+  ; This also handles old saves made after revisiting the clearing.
+  cmp #TQ.ID.W_CLEARING
+  beq q.fairies
+  cmp #TQ.ID.W_SCARED
+  beq q.fairies
+  cmp #TQ.ID.W_SEEN
+  bne q.enterRoom
+q.fairies:
+  sta.w cpTemp
+  lda.w cpSpent
+  bit #TQ.BIT.STAFF
+  beq +
+  lda #TQ.ID.W_DESERTED
+  bra q.enterRoom
++ bit #TQ.BIT.SEE
+  beq +
+  lda #TQ.ID.W_SEEN
+  bra q.enterRoom
++ lda.w cpTemp
+q.enterRoom:
   sta.w cpRoom
   asl a
   asl a
@@ -313,7 +284,10 @@ q.enter:
 + stz.w cpCursor
   lda #2
   sta.w cpState
-  lda.l cpData+4,x
+  ; Returning to Druce or loading a checkpoint must not refill scrolls.
+  lda.w cpSpent
+  eor #$ffff
+  and.l cpData+4,x
   ora.w cpItems
   cmp.w cpItems
   beq q.replay
@@ -366,6 +340,8 @@ q.prompt:
   beq q.rowsDone
   bit.w cpItems
   bne q.rowsDone
+  bit.w cpSpent
+  bne q.rowsDone
   inc.w cpTake
   inc.w cpRows
 q.rowsDone:
@@ -373,6 +349,7 @@ q.rowsDone:
   sta.w cpTimer
   stz.w cpTicks
 q.close:
+  stz.w cpEmpty
   stz.w cpFlash
   inc.w cpDirty
   lda #3
@@ -402,6 +379,7 @@ q.normal:
   jmp q.replay
 + bit #JOY_BUTTON_SELECT
   beq +
+q.readHint:
   inc.w cpDirty
   lda #5
   sta.w cpState
@@ -463,7 +441,8 @@ q.destination:
 q.openBag:
   lda.w cpItems
   bne +
-  jmp q.notice
+  inc.w cpEmpty
+  jmp q.readHint
 + lda #4
   sta.w cpState
   jsr q.owned
@@ -507,13 +486,37 @@ q.owned:
 q.bits:
   .dw 1,2,4,8,16,32,64,128,256,512,1024,2048,4096,8192,16384,32768
 q.cast:
-  lda.w cpMagic
-  asl a
+  ; A rejected selection isn't a cast. Resolve the room action first.
+  jsr q.owned
+  beq q.notice
+  sta.w cpTemp
+  txa
   clc
   adc.w cpRow
   tax
   lda.l cpData+20,x
   beq q.notice
+  pha
+  lda.w cpTemp
+  bit #TQ.CONSUMABLES
+  beq q.use
+  cmp #TQ.BIT.RELEASE
+  bne q.consume
+  lda.w cpRoom
+  cmp #TQ.ID.W_MIST
+  beq +
+  cmp #TQ.ID.W_GUARD
+  bne q.consume
++ jsr q.remember
+q.consume:
+  lda.w cpTemp
+  ora.w cpSpent
+  sta.w cpSpent
+  lda.w cpTemp
+  eor.w cpItems
+  sta.w cpItems
+q.use:
+  pla
   jmp q.follow
 q.notice:
   inc.w cpDirty
