@@ -1,0 +1,38 @@
+name: Publish Thayer's Quest v1.0.1
+on:
+  push:
+    branches: ['publish/thayers-quest-v1.0.1']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TARGET: b05c40f55cd5da56a53a5f46c04cd5783d41ba76
+      DIGEST: 121506c12d1a8e8ad0b6fc377aade1c5404dfca0f9ee1bc0a966331df360c826
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: b05c40f55cd5da56a53a5f46c04cd5783d41ba76
+          persist-credentials: false
+      - name: Build and verify hardware-tested ROM
+        run: |
+          python3 -m venv .venv
+          .venv/bin/pip install Pillow==13.0.0 numpy==2.3.5
+          make -j4 all PYTHON=.venv/bin/python
+          echo "$DIGEST  distribution/ThayersQuest.sfc" | sha256sum -c -
+      - name: Publish ROM and check the public download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > "$RUNNER_TEMP/notes.md" <<'END'
+          Fixes scrambled movie tiles seen on FXPAK Pro after starting a new quest. Tested on a real SNES with FXPAK Pro.
+
+          **Updating from v1.0.0** — Replace only `ThayersQuest.sfc`. Keep your existing MSU-1 data, PCM tracks and save file. No re-encoding is needed.
+
+          This release addresses video playback. The separate Error 0D crash remains under investigation.
+          END
+          gh release create v1.0.1 distribution/ThayersQuest.sfc --target "$TARGET" --title "Thayer's Quest MSU-1 v1.0.1 – FXPAK video fix" --notes-file "$RUNNER_TEMP/notes.md" --latest
+          gh release download v1.0.1 -p ThayersQuest.sfc -D "$RUNNER_TEMP"
+          echo "$DIGEST  $RUNNER_TEMP/ThayersQuest.sfc" | sha256sum -c -
