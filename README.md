@@ -15,9 +15,10 @@ The supplied DAPHNE set contains the film and sound. It does not include
 the arcade program. The SNES runs a new adventure script built from the
 visible choices, dialogue, action shots and reference material below.
 The film sometimes lists the same destinations under different numbers.
-The HUD shows the number and name for the current scene. Use the D-pad and
-A to choose. X opens the inventory and Y tries a pickup, including hidden
-actions absent from the filmed menu.
+At each decision, a panel over the paused picture lists every path and
+available action. Move the sword with the D-pad and press A to confirm.
+X opens the pack and Y tries a pickup when a Take row is present. Start
+temporarily hides the panel so you can inspect the whole picture.
 
 The opening trial has an eight-second deadline. Later choices wait for
 input. The three-heart system allows continues with your inventory.
@@ -41,7 +42,10 @@ synthesizer are not emulated.
 - `tools/q_color.py` deinterlaces the film and scales it to 256 by 160.
   The converter fits eight 4bpp tile palettes to each shot, with a small
   preference for the previous palette on a stationary tile. The controls
-  use separate sprite palettes above the picture.
+  use separate sprite palettes.
+- `tools/q_overlay.py` compiles the decision panels, inventory and hints.
+  `src/q_overlay.inc` loads them into sprite memory during decisions.
+  The overlay leaves the movie, chapter indices and save signature intact.
 - `tools/q_media.py` selects the appropriate left or right dialogue for
   each cut, sends it to both speakers and fades the edges over 88 samples.
   The movie runs at 15000/1001 frames per second with 44.1 kHz PCM.
@@ -68,7 +72,8 @@ python3 tools/check_game.py /path/to/snes9x_libretro.so --mode regress
 Assembly and graph tests need no disc files. The asset checker uses the
 cache from the media build. The emulator tests use the symbol file from
 assembly and drive the game with ordinary controller presses. They compare
-the displayed decision pictures against independently decoded MSU data.
+the film outside each menu against independently decoded MSU data and
+check the crystal scene through both the Take and inventory rows.
 The optional CPU tests in `tools/check_msu_runtime.py` and
 `tools/check_cp_input.py` use py65 and tmr4/py65816 on PYTHONPATH.
 

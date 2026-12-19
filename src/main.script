@@ -353,6 +353,22 @@ q.prompt:
   lda.w cpRoom
   sta.w cpPrevious
   jsr q.save
+  stz.w cpCursor
+  stz.w cpTake
+  ldx.w cpRow
+  lda.l cpData+10,x
+  sta.w cpRows
+  lda.w cpRoom
+  cmp #TQ.ID.DOORS
+  beq q.rowsDone
+  inc.w cpRows                 ; Magic & Inventory
+  lda.l cpData+6,x
+  beq q.rowsDone
+  bit.w cpItems
+  bne q.rowsDone
+  inc.w cpTake
+  inc.w cpRows
+q.rowsDone:
   lda #8
   sta.w cpTimer
   stz.w cpTicks
@@ -395,18 +411,13 @@ q.normal:
   jmp q.openBag
 + bit #JOY_BUTTON_Y
   beq q.directions
-  ldx.w cpRow
-  lda.l cpData+6,x
+  lda.w cpTake
   beq q.directions
-  bit.w cpItems
-  bne q.directions
+q.pickup:
+  ldx.w cpRow
   lda.l cpData+8,x
   jmp q.follow
 q.directions:
-  ldx.w cpRow
-  lda.l cpData+10,x
-  beq q.noOption
-  sta.w cpTemp
   lda.w cpButtons
   bit #JOY_BUTTON_A
   bne q.select
@@ -416,7 +427,7 @@ q.directions:
   beq +
   inc.w cpCursor
   lda.w cpCursor
-  cmp.w cpTemp
+  cmp.w cpRows
   bcc q.click
   stz.w cpCursor
   bra q.click
@@ -424,7 +435,7 @@ q.directions:
 q.back:
   lda.w cpCursor
   bne +
-  lda.w cpTemp
+  lda.w cpRows
   sta.w cpCursor
 + dec.w cpCursor
 q.click:
@@ -434,19 +445,21 @@ q.click:
   CALL Spc.SpcPlaySoundEffect.MTD cpSpc
   rts
 q.select:
+  ldx.w cpRow
   lda.w cpCursor
+  cmp.l cpData+10,x
+  bcc q.destination
+  bne q.openBag
+  lda.w cpTake
+  bne q.pickup
+  bra q.openBag
+q.destination:
   asl a
   clc
   adc.w cpRow
   tax
   lda.l cpData+12,x
   jmp q.follow
-q.noOption:
-  lda.w cpButtons
-  bit #JOY_BUTTON_A
-  bne q.openBag
-  rts
-
 q.openBag:
   lda.w cpItems
   bne +

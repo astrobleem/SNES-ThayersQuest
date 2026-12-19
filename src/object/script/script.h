@@ -67,6 +67,17 @@ cpSeconds dw
 cpTemp dw
 cpTimer dw
 cpPending dw
+cpRows dw
+cpTake dw
+cpPanel dw
+cpAnim dw
+cpVram dw
+cpSource dw
+cpBank dw
+cpRowIndex dw
+cpPage dw
+cpCount dw
+cpList ds 32
 cpEndVars ds 0
 .ends
 

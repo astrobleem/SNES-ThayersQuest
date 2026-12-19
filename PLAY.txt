@@ -15,20 +15,20 @@ DURING A MOVIE
   Start    Pause or resume. Press Select while paused to go to the title.
 
 WHEN THE MOVIE STOPS
-  D-pad    Cycle the choices shown above the picture.
+  D-pad    Move the sword through the choices on the paused picture.
   A        Confirm the highlighted choice.
   X        Open your pack. Cycle with the D-pad. Press A to use an item
            or cast a spell. Press B or X to close the pack.
-  Y        Try to take the item named at the top of the screen.
+  Y        Use the Take shortcut when the menu offers a pickup.
   Select   Read a hint. Press B to return.
   B        Replay this scene.
   Start    Pause. Press Select while paused to return to the title.
 
-The numbers in the movie refer to the original keyboard. Match the words
-or numbers in the top strip with the option you want and press A. Dots
-between the arrows show your cursor position. Magic and pickups can work
-even when the movie has no numbered option for them. Some objects are
-dangerous to touch. Check the hint if you are unsure.
+The numbers in the movie refer to the original keyboard. Use the D-pad
+and A for any menu row, including Take and Magic & Inventory. X and Y
+are shortcuts. The pack shows four entries per page. Keep moving to
+reach the next page. Some objects are dangerous to touch. Select gives
+a hint. Only the two exits are available during the opening trial.
 
 SAVES AND LIVES
 You start with three hearts. A mistake can send you to the previous

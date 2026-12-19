@@ -136,7 +136,7 @@ def build(out):
     (out / 'tiles.bin').write_bytes(tiles)
     (out / 'palette.bin').write_bytes(palettes())
     visible = b''.join(bytes((8+i*8, y, 0, 0x30)) for y in (4, 15) for i in range(30))
-    (out / 'oam.bin').write_bytes(visible + HIDDEN * 68 + bytes(32))
+    (out / 'oam.bin').write_bytes(visible + HIDDEN * 68 + bytes(15) + bytes([0xaa])*17)
 
 
 if __name__ == '__main__':

@@ -14,8 +14,8 @@ cp.ui.init:
   ora #T_OBJ_ENABLE
   sta.w MainScreen
 
-  ; Both MSU pattern tables end before $c000. Upload the tile atlas and
-  ; six color variants using the same forced-blank DMA queue as the video.
+  ; Both MSU pattern tables end before $c000. The HUD and static menu
+  ; tiles share the first OBJ page and use six HUD and two menu palettes.
   tsx
   lda #DMA_TRANSFER.VRAM
   pha
@@ -58,9 +58,17 @@ cp.ui.draw:
   rep #$31
   lda.w cpDirty
   bne +
-  plp
-  rts
-+ jsr cp.ui.rows
+  jmp q.ui.idle
++ lda.w cpPaused
+  bne cp.ui.hud
+  lda.w cpState
+  cmp #3
+  bcc cp.ui.hud
+  cmp #6
+  bcs cp.ui.hud
+  jmp q.ui.draw
+cp.ui.hud:
+  jsr cp.ui.rows
   ldy #0
   ldx.w cpTop
   jsr cp.ui.line
@@ -81,6 +89,22 @@ cp.ui.draw:
   bne cp.ui.upload
   sta.w GLOBAL.oamBuffer&$ffff+114
 cp.ui.upload:
+  ldy #240
+  lda.w cpPanel
+  beq cp.ui.commit
+  ; Clear all large sprites once on leaving a panel. Subsequent movie
+  ; frames retain the original small 240-byte HUD transfer.
+  ldx #240
+  lda #$ef00
+- sta.w GLOBAL.oamBuffer&$ffff,x
+  inx
+  inx
+  inx
+  inx
+  cpx #512
+  bcc -
+  ldy #512
+cp.ui.commit:
   sep #$20
   tsx
   lda #DMA_TRANSFER.OAM
@@ -89,11 +113,13 @@ cp.ui.upload:
   lda #RAM
   pha
   pea 0
-  pea 240
+  phy
   jsr core.dma.registerTransfer
   txs
   bcc +
+  rep #$20
   stz.w cpDirty
+  stz.w cpPanel
 + plp
   rts
 
@@ -129,8 +155,8 @@ cp.ui.rows:
   tax
   jmp (cp.ui.states,x)
 cp.ui.states:
-  .dw cp.ui.intro,cp.ui.title,cp.ui.movie,cp.ui.choose
-  .dw cp.ui.bag,cp.ui.hint,cp.ui.continue,cp.ui.win
+  .dw cp.ui.intro,cp.ui.title,cp.ui.movie,cp.ui.intro
+  .dw cp.ui.intro,cp.ui.intro,cp.ui.continue,cp.ui.win
 cp.ui.title:
   lda.w cpResume
   beq cp.ui.intro
@@ -152,11 +178,6 @@ cp.ui.continue:
   lda #TQ.CONT
   ldx #TQ.DECIDE
   bra cp.ui.set
-cp.ui.hint:
-  ldx.w cpRow
-  lda.l cpData+62,x
-  tax
-  lda #TQ.HINT
 cp.ui.set:
   sta.w cpTop
   stx.w cpBottom
@@ -176,60 +197,6 @@ cp.ui.movie:
 cp.ui.bottom:
   stx.w cpBottom
   rts
-cp.ui.bag:
-  lda.w cpMagic
-  asl a
-  tax
-  lda.l cpData+TQ.MAGIC,x
-  tax
-  lda #TQ.BAG
-  ldy.w cpFlash
-  beq cp.ui.set
-  lda #TQ.WRONG
-  bra cp.ui.set
-cp.ui.choose:
-  ldx.w cpRoom
-  cpx #TQ.ID.DOORS
-  bne +
-  lda.w cpTimer
-  asl a
-  tax
-  lda.l cpData+TQ.TRIAL,x
-  bra cp.ui.options
-+
-  lda.w cpFlash
-  beq +
-  lda #TQ.EMPTY
-  bra cp.ui.options
-+ ldx.w cpRow
-  lda.l cpData+6,x
-  beq cp.ui.normal
-  bit.w cpItems
-  bne cp.ui.normal
-  ldx #0
-- lsr a
-  bcs +
-  inx
-  inx
-  bra -
-+ lda.l cpData+TQ.PICK,x
-  bra cp.ui.options
-cp.ui.normal:
-  lda #TQ.EXPLORE
-cp.ui.options:
-  sta.w cpTop
-  ldx.w cpRow
-  lda.l cpData+10,x
-  bne +
-  ldx #TQ.PUZZLE
-  bra cp.ui.bottom
-+ lda.w cpCursor
-  asl a
-  clc
-  adc.w cpRow
-  tax
-  lda.l cpData+54,x
-  sta.w cpBottom
-  rts
 .ACCU 16
 .INDEX 16
+.include "src/q_overlay.inc"

@@ -3,11 +3,15 @@
 .section "Thayer's Quest OBJ assets" superfree
 cp.ui.tiles:
   .incbin "build/cp-ui/tiles.bin"
+  .incbin "build/menu/static.bin"
 cp.ui.tiles.end:
 cp.ui.colors:
   .incbin "build/cp-ui/palette.bin"
+  .incbin "build/menu/colors.bin"
 cp.ui.colors.end:
 cp.ui.oam:
   .incbin "build/cp-ui/oam.bin"
 cp.ui.oam.end:
 .ends
+
+.include "build/menu/data.inc"

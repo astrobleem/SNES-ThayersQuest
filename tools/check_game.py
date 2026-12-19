@@ -183,8 +183,23 @@ class Console:
         expected = ((image & 31) << 11) | ((image & 992) << 1) | (image >> 10)
         top = 31 if self.pal else 26
         actual = self.frame[top:top+160] & 0xffdf
-        self.require(np.array_equal(actual, expected),
-                     f'{key} has {np.count_nonzero(actual != expected)} wrong pixels')
+        # The decision panel is drawn at fixed screen coordinates. Compare
+        # every other film pixel, including the strips on both sides and
+        # the bottom edge, on both NTSC and PAL.
+        changed = actual != expected
+        panel = np.s_[86-top:184-top, 32:224]
+        covered = changed[panel].copy()
+        changed[panel] = False
+        self.require(not changed.any(),
+                     f'{key} has {np.count_nonzero(changed)} wrong pixels outside the menu')
+        # Even a two-choice panel fills 192 by 64 pixels. Require a wide,
+        # multi-row overlay with visible ink, not an empty or black box.
+        self.require(np.count_nonzero(covered.sum(axis=1) >= 160) >= 40,
+                     f'{key} has a missing or incomplete decision panel')
+        menu = actual[panel][covered]
+        self.require(np.count_nonzero(menu >= 0xc000) >= 500 and
+                     np.count_nonzero(menu < 0x4000) >= 2000,
+                     f'{key} has no visible selection or background')
 
     def prompt(self, key, natural=False):
         for tick in range(9000):
@@ -194,17 +209,20 @@ class Console:
                 self.tick(R)
             else:
                 self.tick()
-        self.idle(6)
+        # Allow the tile upload and OAM/palette commit to reach the PPU.
+        self.idle(12)
         self.require(self.word('cpRoom') == IDS[key] and self.word('cpState') == CHOICE,
                      f'Expected {key}, got {KEYS[self.word("cpRoom")]}')
         scene = SCENES[key]
         count = (scene.end+1)//2 - (scene.start+1)//2
         self.require(self.word('GLOBAL.currentFrame') == count, f'{key} did not reach its final frame')
         self.require(self.word('GLOBAL.currentChapter') == IDS[key], 'Chapter and prompt diverged')
-        self.require(self.frame[:25].max() > 0, 'Missing HUD')
         self.require(self.frame[31:186].max() > 0, f'Black picture on {key}')
         self.check_picture(key, count)
         self.require(self.word('cpCursor') == 0, 'Cursor not initialized')
+        pickup = bool(scene.take and not self.word('cpItems') & q.BITS[scene.take[0]])
+        rows = len(scene.options) + pickup + (key != 'doors')
+        self.require(self.word('cpRows') == rows, f'Wrong number of menu rows at {key}')
 
     def move(self, action):
         if action == 'Y':
@@ -308,6 +326,36 @@ class Console:
         self.prompt('doors')
         self.require(self.word('cpLives') == 3 and self.word('cpItems') == 0, 'New game retained old state')
         print('PASS pause, timed trial, loss, continue, replay, hints, invalid magic, save and restart')
+
+        # Both extra rows at the crystal must be usable without the X/Y shortcuts.
+        self.move('2')
+        for key, action in q.weigard.ROUTE:
+            self.prompt(key)
+            if key == 'w_rock':
+                break
+            self.move(action)
+        self.tap(UP)
+        self.tap(UP)
+        self.require(self.word('cpCursor') == 3, 'Take is missing after the three paths')
+        self.tap(A)
+        self.wait(cpRoom=IDS['w_blast'])
+        self.prompt('w_rock')
+        self.require(self.word('cpLives') == 2, 'Take bypassed the crystal trap')
+        self.tap(UP)
+        self.tap(A)
+        self.wait(cpState=BAG)
+        for _ in q.ITEMS:
+            if q.BITS['RELEASE'] == 1 << self.word('cpMagic'):
+                break
+            self.tap(RIGHT)
+        self.tap(A)
+        self.prompt('w_crystal')
+        self.require(self.word('cpItems') & q.BITS['CRYSTAL'], 'Release failed')
+        self.move('1')
+        self.prompt('w_marsh')
+        self.tap(Y)
+        self.require(self.word('cpState') == CHOICE, 'Duplicate pickup remained active')
+        print('PASS crystal Take, inventory, Release and hidden pickup')
 
 
 def main():

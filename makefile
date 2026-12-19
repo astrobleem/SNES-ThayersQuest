@@ -16,7 +16,7 @@ SOURCE := $(sort $(wildcard src/core/*.65816 src/*.65816 src/text/*.65816) \
 SOURCE := $(filter-out src/object/hdma/logoZoom.65816 src/core/persistency.65816 src/object/background/Background.textlayer.16x16.65816,$(SOURCE))
 OBJECTS := $(patsubst %.65816,build/%.o,$(SOURCE))
 HEADERS := $(shell find src -type f \( -name '*.h' -o -name '*.inc' -o -name '*.registers' -o -name '*.interface' -o -name '*.inheritance' -o -name '*.opcodes' \))
-ASSETS := build/cp-ui/stamp build/cp-resources.stamp build/q-records.bin $(SPCBIN)
+ASSETS := build/menu/data.inc build/cp-ui/stamp build/cp-resources.stamp build/q-records.bin $(SPCBIN)
 
 .PHONY: all clean game test
 all: distribution/ThayersQuest.sfc
@@ -42,6 +42,9 @@ build/cp-ui/stamp: tools/cp_sprites.py
 	mkdir -p $(@D)
 	$(PYTHON) $< $(@D)
 	touch $@
+
+build/menu/data.inc: tools/q_overlay.py tools/cp_sprites.py build/q-records.bin
+	$(PYTHON) $< $(@D)
 
 build/q-records.bin: tools/q_campaign.py tools/weigard.py tools/illes.py tools/iscar.py
 	mkdir -p build
