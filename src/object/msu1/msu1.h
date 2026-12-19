@@ -2,6 +2,7 @@
 
 ; Poll counts, independent of NMI (which may be disabled while seeking).
 .define MSU1_SEEK_TIMEOUT $ffff
+.define MSU1_DATA_WAIT_PASSES 4 ; wait on the same request, without resubmitting it
 .define MSU1_DRAIN_TIMEOUT $2000 ; DATA_BUSY can start high until the first seek
 .define MSU1_FRAME_RETRIES 8
 .define MSU1_VIDEOMODE_THRESHOLD $0400

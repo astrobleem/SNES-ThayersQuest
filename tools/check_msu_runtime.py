@@ -69,6 +69,7 @@ class Bus:
             self.data += header(i) + bytes(1280 + 20480 + 256)
         self.pos, self.seeks, self.reads = FIRST, [], 0
         self.delay, self.busy, self.audio, self.polls = 0, 0, 0, 0
+        self.busy_writes = []
         self.cpu = MPU(memory=self)
         self.cpu.mode = 0
         self.cpu.pbr, self.cpu.dbr, self.cpu.dpr = 0xc0, 0x7e, DP
@@ -88,10 +89,13 @@ class Bus:
         return self.ram[a]
 
     def __setitem__(self, a, v):
+        if 0x2000 <= a <= 0x2003 and self.busy:
+            self.busy_writes.append(a)
         self.ram[a] = v
         if a == 0x420b and v == 1:  # MDMAEN, channel 0
             source, bank, length = struct.unpack_from('<HBH', self.ram, 0x4302)
             if source == 0x2001 and bank == 0:
+                assert not self.busy, 'MSU DMA started while the data port was busy'
                 dest = self.ram[0x4301]
                 assert dest in (0x18, 0x22) and self.ram[0x4300] & 8
                 self.uploads.append((dest, length))
@@ -103,7 +107,7 @@ class Bus:
             self.seeks.append(self.pos)
             self.busy = self.delay
 
-    def call(self, label, a=0, scope='Msu1', error=None):
+    def call(self, label, a=0, scope='Msu1', error=None, limit=700000):
         c = self.cpu
         c.pc, c.sp, c.p, c.a = SYMS[scope + label], 0x1eff, 0, a
         if label == 'core.nmi.play':
@@ -112,7 +116,7 @@ class Bus:
             c.stPush(c.p)
         else:
             c.stPushWord(0xfffe)
-        for _ in range(700000):
+        for _ in range(limit):
             if c.pc == 0xffff:
                 assert error is None and c.sp == 0x1eff
                 return bool(c.p & 1)
@@ -463,6 +467,65 @@ def check_long_clip():
     print('PASS 24-bit frame counts, ID wrap, seek recovery and replay')
 
 
+def check_data_busy():
+    # A cold data port can require the first seek to become ready.
+    # A negative busy count models a flag that never clears on its own.
+    b = Bus()
+    b.busy = -1
+    assert b.call('_isMsu1FilePresent') and b.seeks == [0]
+    assert b.busy_writes == list(range(0x2000, 0x2004))
+    b.busy_writes.clear()
+
+    # During play, do not clobber even the low address bytes if a prior
+    # transfer needs more than the old 8191-poll startup grace period.
+    b.busy = 12000
+    b.call('_playVideo', TEST_CHAPTER)
+    b.call('_startNextVideo')
+    assert not b.busy_writes and b.seeks == [0, 32+4*TEST_CHAPTER, BASE, FIRST]
+    b.call('_stop')
+    assert b.seeks[-1] == FIRST and len(b.seeks) == 4
+    b.busy = 12000
+    assert b.call('_isMsu1FilePresent') and not b.busy_writes
+
+    # Simulate a refill before a header and before each remaining DMA.
+    # BUSY must never be mistaken for a bad frame or consume payload bytes.
+    b = Bus(n=1)
+    for chunk in range(3):
+        b.busy = 12000
+        assert b.tick() and b.busy == 0
+    assert not b.seeks and b.reads == 6 and b.pos == len(b.data)
+
+    # The original ROM raised $23 at $0637 for a slow, successful seek.
+    # A longer wait must never submit a second copy of that request.
+    b = Bus()
+    assert b.call('_isMsu1FilePresent')
+    b.delay = 70000
+    b.call('_playVideo', TEST_CHAPTER)
+    b.call('_startNextVideo', limit=1200000)
+    assert b.seeks == [0, 32+4*TEST_CHAPTER, BASE, FIRST] and not b.busy_writes
+    assert b.pos == FIRST and b.tick() and b.tick() and b.tick()
+    b.call('_seekLast')
+    for _ in range(6):
+        b.tick()
+    assert b.call('_isDone') and b[CLOCK] == 2 and b.pos == len(b.data)
+    assert b.seeks[-2:] == [BASE+8, FIRST+22022] and not b.busy_writes
+
+    # A wedged device must still fail within a finite number of polls.
+    for pending in (True, False):
+        b = Bus()
+        assert b.call('_isMsu1FilePresent')
+        b.polls = 0
+        if pending:
+            b.busy = -1
+        else:
+            b.delay = -1
+        b.call('_playVideo', TEST_CHAPTER)
+        b.call('_startNextVideo', error='E_Msu1SeekTimeout', limit=1200000)
+        assert b.seeks == ([0] if pending else [0, 32+4*TEST_CHAPTER])
+        assert not b.busy_writes and b.reads == 31 and b.polls <= 4*65535 + 1
+    print('PASS cold boot, serialized chapter/restart/skip seeks and bounded DATA_BUSY stalls')
+
+
 def check_faults():
     b = Bus()
     b.delay = 10000  # longer than the old $2000 poll budget
@@ -481,10 +544,7 @@ def check_faults():
         b.data[FIRST:FIRST+6] = bad
         b.call('_uploadFirstChunk', error='E_Msu1FrameBad')
         assert b.seeks == [BASE+4, FIRST]*8 and not b[QUEUE+4]
-    b = Bus()
-    b.delay = 70000
-    b.call('_isMsu1FilePresent', error='E_Msu1SeekTimeout')
-    print('PASS slow/stalled seeks, contiguous file header, transient and persistent frame faults')
+    print('PASS contiguous file header, transient and persistent frame faults')
 
 
 def check_audio():
@@ -566,5 +626,6 @@ if __name__ == '__main__':
     check_chapter()
     check_chapter_ids()
     check_branch()
+    check_data_busy()
     check_faults()
     check_audio()

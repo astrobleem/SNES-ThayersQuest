@@ -134,6 +134,13 @@ _msu1FileOk:
 
   jsr core.nmi.stop
   sep #$20
+  ; A refill can also hold the data port busy between video chunks.
+  ; Check before reading a header or queuing DMA, never inside the IRQ.
+  lda.l MSU_STATUS
+  bpl +
+    rep #$10
+    jsr _waitDataReady
++
   lda.b this.frameBusy
   beq +
     cmp.b this.audioResumePending
@@ -767,29 +774,8 @@ _badChapterHeader:
 
   jsr _stopAudioTrack
 
-  ;Reset data port to file start after video streaming.
-  ;Without this, the FXPAK data buffer retains stale bytes from
-  ;the last streaming position.  After long idle (60s title screen),
-  ;_isMsu1FilePresent reads garbage and triggers E_Msu1FileNotPresent.
-  rep #$31
-  lda #0
-  sta.l MSU_ADRESS
-  sta.l MSU_ADRESS+2
-  nop
-  nop
-  nop
-  nop
-  nop
-  nop
-  nop
-  nop
-  sep #$20
-  ldx.w #MSU1_SEEK_TIMEOUT
--   dex
-    beq +
-    lda.l MSU_STATUS
-    bmi -
-+
+  ; The next initialization seeks to the header. Rewinding here could
+  ; leave a second, untracked request in flight across a restart.
   plp
   rts
 
@@ -896,15 +882,22 @@ _msu1SetAdress:
   rep #$31
   phx
 
-  ;drain any pending seek before issuing a new one
-  ;(prevents FXPAK timeout when MSU-1 is still busy from prior playback)
+  ; Only the first request after reset may need to clear a cold BUSY
+  ; latch. During play, wait before writing any of the four address bytes.
   sep #$20
+  lda.w GLOBAL.msuDataSeekStarted
+  beq _msu1ColdDrain
+  jsr _waitDataReady
+  bra _msu1IssueSeek
+_msu1ColdDrain:
   ldx.w #MSU1_DRAIN_TIMEOUT
--	dex
-	beq +	;drain timeout is non-fatal — proceed to new seek anyway
-	lda.l MSU_STATUS
-	bmi -
-+
+- lda.l MSU_STATUS
+  bpl +
+  dex
+  bne -
++ lda.b #1
+  sta.w GLOBAL.msuDataSeekStarted
+_msu1IssueSeek:
   rep #$31
   lda 8,s
   sta.l MSU_ADRESS
@@ -921,19 +914,29 @@ _msu1SetAdress:
   nop
 
   sep #$20
-  ldx.w #MSU1_SEEK_TIMEOUT
--	dex
-	beq _msu1SetAdressTimeout
-	lda.l MSU_STATUS
-	bmi -
-
+  jsr _waitDataReady
   plx
   plp
   rts
 
-
+; A8, X/Y16. NMI may be off. Keep the address stable through long SD
+; stalls and preserve the file validation retry counter in Y.
+_waitDataReady:
+  phy
+  ldy.w #MSU1_DATA_WAIT_PASSES
+_dataWaitPass:
+  ldx.w #MSU1_SEEK_TIMEOUT
+- lda.l MSU_STATUS
+  bpl _dataReady
+  dex
+  bne -
+  dey
+  bne _dataWaitPass
 _msu1SetAdressTimeout:
   TRIGGER_ERROR E_Msu1SeekTimeout
+_dataReady:
+  ply
+  rts
 
 
 /**
