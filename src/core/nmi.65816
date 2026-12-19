@@ -65,7 +65,10 @@ core.nmi.play:
 	lda.w BG1TilemapVram	;set offset of bg1 tilemap in  vram
 	sta.l BG1SC
     sta.w GLOBALS.BUFFER.bg1Tilemap
-	lda.w BG2TilemapVram	;set offset of bg2 tilemap in  vram
+	; The movie's BG2 map stays at VRAM byte $5800. Its WRAM shadow
+	; was zero during FXPAK playback corruption, so set BG2SC directly.
+	lda.b #$2c
+	nop                     ; preserve NMI timing and instruction footprint
 	sta.l BG2SC
 	lda.w BG3TilemapVram	;set offset of bg3 tilemap in  vram
 	sta.l BG3SC
