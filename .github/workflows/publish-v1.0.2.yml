@@ -1,0 +1,37 @@
+name: Publish Thayers Quest v1.0.2
+on:
+  push:
+    branches: [master]
+    paths: [".github/workflows/publish-v1.0.2.yml"]
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'astrobleem/SNES-ThayersQuest' && github.event.before == 'c3f485df4092db350896decdd92017cfcbf25b13'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish and verify the tested cartridge
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: astrobleem/SNES-ThayersQuest
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 5 --no-checkout https://github.com/astrobleem/SNES-ThayersQuest.git source
+          git -C source show "$GITHUB_SHA:ThayersQuest.sfc" > ThayersQuest.sfc
+          echo "7b2be3158f58ab3a8d5992b171e5dc0b2d5fd06715e83e4e04971193885865f9  ThayersQuest.sfc" | sha256sum --check
+          cat > notes.md <<'NOTES'
+          [**Download ThayersQuest.sfc**](https://github.com/astrobleem/SNES-ThayersQuest/releases/download/v1.0.2/ThayersQuest.sfc) (1 MiB)
+
+          **ROM only.** Replace ThayersQuest.sfc in your existing game folder. Keep the MSU, PCM tracks and save files unchanged.
+
+          The opening film replays after 25 seconds of inactivity at the title menu. Press Start, A or B to return to the same selection. The preview leaves your saved quest untouched.
+
+          Includes the v1.0.1 FXPAK playback fix. Tested in Snes9x with generated media at NTSC and PAL timings. Physical console testing is pending.
+
+          **SHA-256** `7b2be3158f58ab3a8d5992b171e5dc0b2d5fd06715e83e4e04971193885865f9`
+          NOTES
+          gh release create v1.0.2 --target c3f485df4092db350896decdd92017cfcbf25b13 --title "Thayer's Quest v1.0.2 — Attract mode" --notes-file notes.md --latest ThayersQuest.sfc
+          gh release download v1.0.2 --pattern ThayersQuest.sfc --dir verify
+          cmp ThayersQuest.sfc verify/ThayersQuest.sfc
+          gh release view v1.0.2 --json assets,isDraft,isPrerelease | jq -e '(.isDraft == false) and (.isPrerelease == false) and (.assets | length == 1) and (.assets[0].name == "ThayersQuest.sfc") and (.assets[0].size == 1048576)'
