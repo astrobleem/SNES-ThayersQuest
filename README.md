@@ -9,6 +9,12 @@ healing, hints, replay and one automatic save.
 Windows launcher, the command line build and the supported capture.
 [WALKTHROUGH.txt](WALKTHROUGH.txt) contains the tested all-items solution.
 
+## Attract mode
+
+Leave the title menu idle for 25 seconds to replay the opening film.
+Start, A or B returns to the same menu selection. To upgrade, replace
+only `ThayersQuest.sfc`. Keep your existing MSU, PCM and save files.
+
 ## About this adaptation
 
 The supplied DAPHNE set contains the film and sound. It does not include

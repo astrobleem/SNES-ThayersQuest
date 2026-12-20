@@ -274,6 +274,39 @@ class Console:
         self.tap(START)
         self.wait(cpState=TITLE, cpResume=1)
 
+    def attract(self):
+        self.new()
+        self.prompt('doors')
+        self.move('2')
+        self.prompt('w_start')
+        self.tap(START)
+        self.tap(SELECT)
+        self.wait(cpState=TITLE, cpResume=1)
+        self.idle(20)
+        ram = self.core.retro_get_memory_data(0)
+        size = self.core.retro_get_memory_size(0)
+        self.require(ram and size >= 26, 'No SRAM')
+        saved = c.string_at(ram, size)
+        timeout = (50 if self.pal else 60) * 25
+        for button in (None, B, A, START):
+            self.idle(timeout - 60)
+            self.tap(LEFT)
+            selection = self.word('cpCursor')
+            self.idle(timeout - 15)
+            self.require(self.word('cpState') == TITLE, 'Idle timer failed to reset')
+            self.wait(limit=20, cpState=ATTRACT, cpRoom=IDS['intro'])
+            self.idle(12)
+            if button is not None:
+                self.tap(button)
+            self.wait(limit=9000 if button is None else 30, cpState=TITLE, cpResume=1)
+            self.idle(16)
+            self.require(self.word('cpCursor') == selection, 'Selection lost')
+            self.require(c.string_at(ram, size) == saved, 'Preview changed SRAM')
+        self.require(self.word('cpCursor') == 1, 'Expected Continue')
+        self.tap(A)
+        self.prompt('w_start')
+        print('PASS title timer, replay, dismiss, selection, unchanged SRAM and Continue')
+
     def regress(self):
         self.new()
         self.tap(START)
@@ -447,14 +480,16 @@ def main():
     parser.add_argument('core', type=Path, help='Snes9x libretro core')
     parser.add_argument('--rom', type=Path, default=ROOT/'distribution'/(NAME+'.sfc'))
     parser.add_argument('--sym', type=Path, default=ROOT/'build'/(NAME+'.sym'))
-    parser.add_argument('--mode', choices=['all', 'short', 'regress', 'spells'], default='all')
+    parser.add_argument('--mode', choices=['all', 'short', 'regress', 'spells', 'attract'], default='all')
     parser.add_argument('--natural', action='store_true', help='Let each clip play through')
     args = parser.parse_args()
     with ExitStack() as stack:
         game = Console(args.core, args.rom, read_symbols(args.sym))
         stack.callback(game.close)
         print('PAL' if game.pal else 'NTSC')
-        if args.mode == 'regress':
+        if args.mode == 'attract':
+            game.attract()
+        elif args.mode == 'regress':
             game.regress()
         elif args.mode == 'spells':
             game.spells()

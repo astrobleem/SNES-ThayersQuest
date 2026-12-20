@@ -54,10 +54,11 @@ q.opening:
 
 q.title:
   jsr q.validate
-  lda #1
-  sta.w cpState
   lda.w cpResume
   sta.w cpCursor
+q.returnMenu:
+  lda #1
+  sta.w cpState
   lda #TQ.ID.TITLE
   jmp q.show
 
@@ -151,9 +152,36 @@ q.intro:
   bne +
   CALL Msu1.isDone.MTD cpMsu
   bcc ++
-+ jmp q.title
++ ; Startup needs SRAM validation. A replay keeps the selected row.
+  lda.w cpResume
+  beq q.firstMenu
+  jmp q.returnMenu
+q.firstMenu:
+  jmp q.title
 ++ rts
 q.menu:
+  lda.w cpButtons
+  ora.w inputDevice.press
+  bne q.menuActive
+  ; Count refreshes independently of the finished title movie.
+  inc.w cpTicks
+  lda.w cpSeconds
+  cmp #50
+  beq q.idlePal
+  lda.w cpTicks
+  cmp #1500
+  bra q.idleTest
+q.idlePal:
+  lda.w cpTicks
+  cmp #1250
+q.idleTest:
+  bcc +
+  stz.w cpState
+  lda #TQ.ID.INTRO
+  jmp q.show
++ rts
+q.menuActive:
+  stz.w cpTicks
   lda.w cpButtons
   bit #JOY_BUTTON_START | JOY_BUTTON_A
   bne q.start

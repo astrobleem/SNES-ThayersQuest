@@ -6,7 +6,9 @@ together under their original names. Open ThayersQuest.sfc. For emulation
 use an MSU-1 capable emulator such as Snes9x. The game uses a standard pad.
 
 STARTING OUT
-Press Start to leave the preview, then Start or A to begin. If you have a
+After 25 seconds without input on the title menu, the preview replays.
+Press Start, A or B to return to the same selection. The preview leaves
+your save untouched. Press Start or A at the menu to begin. If you have a
 save, choose Continue or New Quest with the D-pad. The first trial gives
 you eight seconds once the doors appear. All later choices wait for you.
 
