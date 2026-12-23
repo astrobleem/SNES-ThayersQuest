@@ -1,5 +1,7 @@
 # Build Thayer's Quest for MSU-1
 
+**First-time players:** use the [standalone converter ZIP](https://github.com/astrobleem/SNES-ThayersQuest/releases/download/converter-v0.1/ThayersQuest-Converter.zip) with the separately downloaded ROM and [converter instructions](CONVERTER.md). This page is for developers rebuilding the ROM from source.
+
 The assembler and linker in this repository run on x86-64 Linux. Windows
 users can build through WSL. Allow about 3 GB for temporary media, the
 frame cache and the completed game. No arcade ROM is needed.

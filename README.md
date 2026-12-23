@@ -5,9 +5,24 @@ choose a path, learn spells, collect relics and face Sorsabal. The game has
 151 video chapters, 114 decision scenes, 16 spells and objects, local retries,
 healing, hints, replay and one automatic save.
 
-[PLAY.txt](PLAY.txt) covers the controls. [BUILD.md](BUILD.md) explains the
-Windows launcher, the command line build and the supported capture.
-[WALKTHROUGH.txt](WALKTHROUGH.txt) contains the tested all-items solution.
+## Download & play
+
+**First-time players need both downloads:**
+
+1. [**Download ThayersQuest.sfc (ROM)**](https://github.com/astrobleem/SNES-ThayersQuest/releases/download/v1.0.2/ThayersQuest.sfc)
+2. [**Download Thayer's Quest Converter ZIP**](https://github.com/astrobleem/SNES-ThayersQuest/releases/download/converter-v0.1/ThayersQuest-Converter.zip) to convert your own matching DAPHNE capture. No source checkout or ROM assembly required.
+
+[Converter instructions](CONVERTER.md) · [ROM release notes](https://github.com/astrobleem/SNES-ThayersQuest/releases/tag/v1.0.2)
+
+**Already converted?** Replace only `ThayersQuest.sfc`; keep your matching MSU, PCM tracks and saves.
+
+1. Extract the converter ZIP and put the downloaded ROM next to `ConvertMedia.cmd`.
+2. Install 64-bit Python 3.10+, NumPy, Pillow and FFmpeg. Follow [CONVERTER.md](CONVERTER.md) for setup and exact capture requirements.
+3. Windows: drag your own .001 split ZIP, inner ZIP or `tq.daphne` folder onto `ConvertMedia.cmd`. Linux/WSL: run `python3 tools/build_game.py "/path/to/tq.daphne" --rom ThayersQuest.sfc` from the extracted kit.
+4. Copy the complete `distribution/` folder with the ROM, MSU and all 151 numbered PCM tracks onto your MSU-1 setup.
+
+[PLAY.txt](PLAY.txt) covers the controls. [WALKTHROUGH.txt](WALKTHROUGH.txt) contains the tested all-items solution.
+Only developers rebuilding the ROM need a full source checkout; see [BUILD.md](BUILD.md).
 
 ## Attract mode
 
